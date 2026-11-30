@@ -125,8 +125,27 @@ func TestAnnotationHandlers(t *testing.T) {
 	if got := do("PUT", path, "wrong", body(in15, "")); got != http.StatusUnauthorized {
 		t.Errorf("wrong token: %d", got)
 	}
-	if got := do("PUT", unknown, "secret", body(in15, "")); got != http.StatusNotFound {
-		t.Errorf("PR elly does not list: %d", got)
+	// A PR elly does not list yet (opened moments ago, not in the search
+	// index) keeps its annotation, which joins the row once a poll lists
+	// it; until then it is no row.
+	if got := do("PUT", unknown, "secret", body(in15, "")); got != http.StatusNoContent {
+		t.Errorf("PR elly does not list yet: %d", got)
+	}
+	if got := store.Prs().Prs; len(got) != 1 || got[0].Url != prUrl {
+		t.Errorf("an annotation alone made a row: %+v", got)
+	}
+	listed := []types.ViewPr{
+		{Url: prUrl, LastUpdated: time.Now(), RawJsonResponse: []byte("{}")},
+		{Url: "https://github.com/o/r/pull/2", LastUpdated: time.Now(), RawJsonResponse: []byte("{}")},
+	}
+	if err := store.StoreRepoPrs(storage.PollTokens{}, listed); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Prs().Prs; len(got) != 2 || len(got[1].Annotations) != 1 || got[1].Url != listed[1].Url {
+		t.Errorf("the annotation did not join the row once listed: %+v", got)
+	}
+	if err := store.StoreRepoPrs(storage.PollTokens{}, listed[:1]); err != nil {
+		t.Fatal(err)
 	}
 	if got := do("PUT", path, "secret", body("soon", "")); got != http.StatusBadRequest {
 		t.Errorf("invalid body: %d", got)

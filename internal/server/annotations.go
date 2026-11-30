@@ -272,10 +272,11 @@ func registerAnnotationRoutes(mux *http.ServeMux, cfg HttpServerConfig) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if !slices.ContainsFunc(cfg.Store.Prs().Prs, func(p types.ViewPr) bool { return p.Url == u }) {
-			http.Error(w, "elly does not list that PR", http.StatusNotFound)
-			return
-		}
+		// A PR elly does not list yet (opened moments ago and not in the
+		// search index) keeps its annotation: annotations join rows only
+		// in Prs(), so it makes no row, count or turn, shows once a poll
+		// lists the PR, and is purged at its expiry (24 h at most) if no
+		// poll ever does.
 		if err := cfg.Store.PutAnnotation(u, a, expires); err != nil {
 			cfg.logger().Error("could not store annotation", "error", err)
 			http.Error(w, "could not store annotation", http.StatusInternalServerError)
