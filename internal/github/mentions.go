@@ -61,8 +61,9 @@ func mentionOf(url, author, createdAt, body string) types.Mention {
 // mentions are the PR's open @-mentions of user. A thread's mention is open
 // while it is the last comment of an unresolved thread: any reply by the
 // user's login, a signed Claude answer included, ends it. A PR-level one is
-// open while no later comment among the last five is by the user's login.
-// A reaction by the user ends either.
+// open while no later comment among the last five is by the user's login,
+// and no review by the user was submitted after it. A reaction by the user
+// ends either.
 func mentions(pr prSearchResultGraphQl, user string) []types.Mention {
 	var out []types.Mention
 	for _, t := range pr.ReviewThreads.Edges {
@@ -82,11 +83,27 @@ func mentions(pr prSearchResultGraphQl, user string) []types.Mention {
 			answered = true
 			continue
 		}
-		if !answered && waitsOnUser(c.Author.Login, c.AuthorAssociation, c.Body, c.Reactions, user) {
+		if !answered && waitsOnUser(c.Author.Login, c.AuthorAssociation, c.Body, c.Reactions, user) && !reviewedSince(pr, user, c.CreatedAt) {
 			out = append(out, mentionOf(c.Url, c.Author.Login, c.CreatedAt, c.Body))
 		}
 	}
 	return out
+}
+
+// reviewedSince: user submitted a review of pr after createdAt. Both are
+// GitHub's RFC 3339 times; one that does not parse proves nothing.
+func reviewedSince(pr prSearchResultGraphQl, user, createdAt string) bool {
+	at, err := time.Parse(time.RFC3339, createdAt)
+	if err != nil {
+		return false
+	}
+	for _, r := range pr.Reviews.Edges {
+		submitted, err := time.Parse(time.RFC3339, r.Node.SubmittedAt)
+		if err == nil && strings.EqualFold(r.Node.Author.Login, user) && submitted.After(at) {
+			return true
+		}
+	}
+	return false
 }
 
 // withoutBodies is the PR's raw search node with every comment "body"

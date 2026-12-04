@@ -166,3 +166,34 @@ func TestPollFindsMentionsAndStoresNoBodies(t *testing.T) {
 		t.Error("no mention found in a poll whose comments all mention the user")
 	}
 }
+
+// A review the user submits after a PR-level mention answers it: that is
+// where a reviewer replies to "addressed your points", as on
+// https://github.com/matchiapp/vuln-watch/pull/4. A review before it, or
+// someone else's, answers nothing.
+func TestAReviewAfterAPrMentionAnswersIt(t *testing.T) {
+	withReview := func(login, at string) prSearchResultGraphQl {
+		pr := prWithComments(mentionComment("adam", "OWNER", "@me addressed all nine"))
+		e := pr.Reviews.Edges
+		e = append(e, struct {
+			Node struct {
+				Author      struct{ Login string }
+				Url         string
+				State       string
+				SubmittedAt string
+			}
+		}{})
+		e[len(e)-1].Node.Author.Login, e[len(e)-1].Node.State, e[len(e)-1].Node.SubmittedAt = login, "COMMENTED", at
+		pr.Reviews.Edges = e
+		return pr
+	}
+	if got := mentions(withReview("me", "2026-11-21T11:00:00Z"), "me"); len(got) != 0 {
+		t.Errorf("the user's later review answers it: %v", got)
+	}
+	if got := mentions(withReview("me", "2026-11-21T09:00:00Z"), "me"); len(got) != 1 {
+		t.Errorf("an earlier review answers nothing: %v", got)
+	}
+	if got := mentions(withReview("eve", "2026-11-21T11:00:00Z"), "me"); len(got) != 1 {
+		t.Errorf("someone else's review answers nothing: %v", got)
+	}
+}
