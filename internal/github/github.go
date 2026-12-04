@@ -112,6 +112,11 @@ type prSearchResultGraphQl struct {
 			RequestedReviewer requestedReviewerGraphQl
 		}
 	}
+	// Assignees count as asked: some authors assign a reviewer instead of
+	// requesting a review.
+	Assignees struct {
+		Nodes []struct{ Login string }
+	}
 	ReviewDecision string
 	// Mergeable is MERGEABLE, CONFLICTING or UNKNOWN; github computes the
 	// merge lazily, so UNKNOWN is a normal answer shortly after a push rather
@@ -754,7 +759,7 @@ func (a api) poll(username string) ([]types.ViewPr, []types.Degradation, error) 
 			ChecksComplete:           checksComplete,
 			HeadRefOid:               pr.HeadRefOid,
 			ReviewRequestedOfUser:    requestedOfUser[pr.Url],
-			Asked:                    asked(pr.Author.Login, username, requestedOfUser[pr.Url], requestsKnown, reviewUsers),
+			Asked:                    asked(pr.Author.Login, username, requestedOfUser[pr.Url], requestsKnown, reviewUsers, assigneeLogins(pr)),
 			Mentions:                 mentions(pr, username),
 			MentionsReadable:         threadsComplete,
 			RawJsonResponse:          withoutBodies(prEdge.Node),
@@ -796,19 +801,28 @@ func (a api) poll(username string) ([]types.ViewPr, []types.Degradation, error) 
 	return viewPrs, out, nil
 }
 
+func assigneeLogins(pr prSearchResultGraphQl) []string {
+	logins := make([]string, 0, len(pr.Assignees.Nodes))
+	for _, a := range pr.Assignees.Nodes {
+		logins = append(logins, a.Login)
+	}
+	return logins
+}
+
 // reviewedBy names everyone but the user and bots who submitted a review, in
 // the order they first did.
 // asked is whether the user owes the PR a review: never on their own PR;
 // requested when the review-requested search returned it (by name or
-// through a team) or the reviewer list names them, logins compared without
-// case; not asked only when that search read every match. Otherwise ""
+// through a team), the reviewer list names them or they are assigned, logins
+// compared without case; not asked only when that search read every match. Otherwise ""
 // (unknown): the reviewer list cannot name a team, so its silence proves
 // nothing, and storage keeps the last poll's value.
-func asked(author, username string, requestedOfUser, requestsComplete bool, reviewers []string) string {
+func asked(author, username string, requestedOfUser, requestsComplete bool, reviewers, assignees []string) string {
+	isMe := func(r string) bool { return strings.EqualFold(r, username) }
 	switch {
 	case username == "" || strings.EqualFold(author, username):
 		return types.AskedNotAsked
-	case requestedOfUser || slices.ContainsFunc(reviewers, func(r string) bool { return strings.EqualFold(r, username) }):
+	case requestedOfUser || slices.ContainsFunc(reviewers, isMe) || slices.ContainsFunc(assignees, isMe):
 		return types.AskedRequested
 	case requestsComplete:
 		return types.AskedNotAsked
@@ -1394,6 +1408,11 @@ const searchPrsQuery = `query($search: String!) {
                   login
                 }
               }
+            }
+          }
+          assignees(first: 20) {
+            nodes {
+              login
             }
           }
           repository {

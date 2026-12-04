@@ -15,3 +15,6 @@ Each `poll-N.json` is one poll, recorded with `elly -record` and anonymised;
 - 2026-11-21: comment `body`, `authorAssociation`, `createdAt` and PR-comment
   reactions were added to the requests by hand, same way. The responses lack
   them, so the replays find no mentions; `mentions_test.go` covers the rule.
+- 2026-12-04: `assignees` was added to the two search requests by hand, same
+  way. The responses lack it, so no replayed PR is asked by assignment;
+  `Test_QueryGithub_Asked` covers the rule.

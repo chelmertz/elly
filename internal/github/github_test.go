@@ -1335,16 +1335,22 @@ func Test_LogBodyKeepsTheStart(t *testing.T) {
 // the last poll, never "not asked" (a team request names no user).
 func Test_QueryGithub_Asked(t *testing.T) {
 	noRetryPause(t)
-	pr := func(n, author, reviewer string) string {
+	prAssigned := func(n, author, reviewer, assignee string) string {
 		return fmt.Sprintf(`{"node":{
 			"id":"PR_%s","url":"https://github.com/o/r/pull/%s","title":"t%s","author":{"login":%q},
 			"updatedAt":"2026-09-08T10:00:00Z","repository":{"url":"https://github.com/o/r","name":"r","owner":{"login":"o"}},
 			"reviewRequests":{"nodes":[{"requestedReviewer":{"login":%q}}]},
+			"assignees":{"nodes":[{"login":%q}]},
 			"comments":{"edges":[]},
 			"reviewThreads":{"totalCount":0,"pageInfo":{"hasNextPage":false},"edges":[]}
-		}}`, n, n, n, author, reviewer)
+		}}`, n, n, n, author, reviewer, assignee)
 	}
-	involves := strings.Join([]string{pr("1", "adam", "Me"), pr("2", "me", "adam"), pr("3", "adam", "bea"), pr("4", "adam", "bea")}, ",")
+	pr := func(n, author, reviewer string) string { return prAssigned(n, author, reviewer, "bea") }
+	// pull/5 is assigned to the user without a review request: assigning is
+	// how some authors ask, so it counts. pull/6 is the user's own PR,
+	// self-assigned, and stays not asked.
+	involves := strings.Join([]string{pr("1", "adam", "Me"), pr("2", "me", "adam"), pr("3", "adam", "bea"), pr("4", "adam", "bea"),
+		prAssigned("5", "adam", "bea", "Me"), prAssigned("6", "me", "adam", "me")}, ",")
 	for _, c := range []struct {
 		name      string
 		requested func(w http.ResponseWriter)
@@ -1353,12 +1359,12 @@ func Test_QueryGithub_Asked(t *testing.T) {
 	}{
 		{"complete", func(w http.ResponseWriter) {
 			_, _ = fmt.Fprintf(w, `{"data":{"search":{"issueCount":1,"edges":[%s]}}}`, pr("4", "adam", "bea"))
-		}, map[string]string{"1": types.AskedRequested, "2": types.AskedNotAsked, "3": types.AskedNotAsked, "4": types.AskedRequested}, ""},
+		}, map[string]string{"1": types.AskedRequested, "2": types.AskedNotAsked, "3": types.AskedNotAsked, "4": types.AskedRequested, "5": types.AskedRequested, "6": types.AskedNotAsked}, ""},
 		{"unreadable", func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
-			map[string]string{"1": types.AskedRequested, "2": types.AskedNotAsked, "3": "", "4": ""}, "Could not search"},
+			map[string]string{"1": types.AskedRequested, "2": types.AskedNotAsked, "3": "", "4": "", "5": types.AskedRequested, "6": types.AskedNotAsked}, "Could not search"},
 		{"truncated", func(w http.ResponseWriter) {
 			_, _ = fmt.Fprintf(w, `{"data":{"search":{"issueCount":150,"edges":[%s]}}}`, pr("4", "adam", "bea"))
-		}, map[string]string{"1": types.AskedRequested, "2": types.AskedNotAsked, "3": "", "4": types.AskedRequested}, "more PRs than one page"},
+		}, map[string]string{"1": types.AskedRequested, "2": types.AskedNotAsked, "3": "", "4": types.AskedRequested, "5": types.AskedRequested, "6": types.AskedNotAsked}, "more PRs than one page"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1369,7 +1375,7 @@ func Test_QueryGithub_Asked(t *testing.T) {
 				case strings.Contains(string(body), "review-requested:"):
 					c.requested(w)
 				default:
-					_, _ = fmt.Fprintf(w, `{"data":{"search":{"issueCount":4,"edges":[%s]}}}`, involves)
+					_, _ = fmt.Fprintf(w, `{"data":{"search":{"issueCount":6,"edges":[%s]}}}`, involves)
 				}
 			}))
 			t.Cleanup(srv.Close)

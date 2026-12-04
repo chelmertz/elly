@@ -107,7 +107,8 @@ type ViewPr struct {
 	// org's teams gets the team as an empty node, so the reviewer list alone
 	// cannot say the user was asked.
 	ReviewRequestedOfUser bool
-	// Asked is whether the user owes this PR a review: AskedRequested or
+	// Asked is whether the user owes this PR a review (asked by name, through
+	// a team or by assignment): AskedRequested or
 	// AskedNotAsked, the one place that is decided. Between a poll and
 	// storing it, "" means the request search could not say (it failed or
 	// was cut short); storage resolves that to the last poll's value, so
