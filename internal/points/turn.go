@@ -145,7 +145,7 @@ func TurnOf(pr types.ViewPr, username string, now time.Time) Turn {
 			t.Reason = handover.Source + " is on it"
 		}
 		if u := attachUrl(pr); u != "" {
-			t.Verb, t.VerbUrl = "Attach", u
+			t.Verb, t.VerbUrl = "Open Claude", u
 		}
 		return t
 	case pr.ThreadsActionable > 0 && !handled:

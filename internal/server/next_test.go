@@ -232,8 +232,8 @@ func TestNextAttachVerbFollowsTheAnnotationLink(t *testing.T) {
 	if data.OnYou != 0 {
 		t.Errorf("a handed-over PR counts as on the user: %d", data.OnYou)
 	}
-	if page := renderNext(t, data); !strings.Contains(page, `href="claude-review://o/r/1/attach" data-latch="claude-review">Attach</a>`) {
-		t.Error("the Attach verb does not follow the annotation link")
+	if page := renderNext(t, data); !strings.Contains(page, `href="claude-review://o/r/1/attach" data-latch="claude-review">Open Claude</a>`) {
+		t.Error("the Open Claude verb does not follow the annotation link")
 	}
 }
 
