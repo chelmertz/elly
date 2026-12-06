@@ -731,3 +731,7 @@ func TestPollDue(t *testing.T) {
 		}
 	}
 }
+
+func (s *testStorage) PutSourceHealth(types.SourceHealth) error { return nil }
+
+func (s *testStorage) SourceHealth() ([]types.SourceHealth, error) { return nil, nil }

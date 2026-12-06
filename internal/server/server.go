@@ -105,6 +105,11 @@ type HttpServerConfig struct {
 	// Changes streams page changes on GET /api/v0/events; nil leaves the
 	// route out and the page falls back to its timed reload.
 	Changes *Changes
+	// HealthSources are the tools whose health reports elly takes and shows
+	// (-health-sources); one never heard from shows as silent.
+	HealthSources []string
+	// Started is when elly started, for "has not reported to this elly".
+	Started time.Time
 }
 
 func (c HttpServerConfig) githubURL() string {
@@ -286,6 +291,11 @@ func routes(webConfig HttpServerConfig) *http.ServeMux {
 		data.LastRefreshed = storedPrs.LastFetched.Format(time.RFC3339)
 		data.RefreshIntervalMinutes = webConfig.TimeoutMinutes
 		data.Degradations = pageDegradations(webConfig.Store.Degradations())
+		health, err := webConfig.Store.SourceHealth()
+		if err != nil {
+			webConfig.Logger.Warn("could not read source health", slog.Any("error", err))
+		}
+		data.HealthBanners, data.HealthQuiet = healthView(health, webConfig.HealthSources, webConfig.Started, time.Now())
 		data.SetupMode = !found
 		data.State = pageStateOf(found, storedPrs.LastFetched, data.rowCount(), data.OnYou)
 		data.Version = webConfig.Version

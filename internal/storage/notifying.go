@@ -94,3 +94,8 @@ func (n notifying) DeleteAnnotation(prUrl, source string) error {
 	defer n.changed()
 	return n.Storage.DeleteAnnotation(prUrl, source)
 }
+
+func (n notifying) PutSourceHealth(h types.SourceHealth) error {
+	defer n.changed()
+	return n.Storage.PutSourceHealth(h)
+}

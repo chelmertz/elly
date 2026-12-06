@@ -234,6 +234,22 @@ nav.side { flex: 1 1 160px; max-width: 200px; padding-top: var(--s2); }
 .links a, .links button { color: var(--blue); }
 .links button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 
+/* A tool's tick health: wide, and stuck to the top while the groups scroll
+   under it, so "nothing is moving" is never read as "nothing to do". */
+.health {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 0 var(--s3);
+    padding: var(--s2) var(--s3);
+    border-radius: 6px;
+    background: var(--amber);
+    color: var(--on-amber);
+    font-weight: 600;
+}
+.health p { margin: 0; }
+.health p + p { margin-top: var(--s1); }
+nav.side .health-quiet { color: var(--muted); }
 .empty-state { padding: var(--s6) 0 0 var(--title-x); max-width: 60ch; }
 .empty-state p { margin: 0 0 var(--s3); }
 .empty-state .hint { color: var(--muted); }
@@ -317,6 +333,7 @@ dialog.tokens label a { display: inline; padding: 0; font-size: inherit; color: 
     <input id="filter" class="filter" type="search" autocomplete="off" placeholder="Filter: number, title, repo, author  ( / )">
 
     <div class="rows" data-state="{{.State}}">
+    {{if .HealthBanners}}<div class="health" role="status">{{range .HealthBanners}}<p{{with .ReloadAt}} data-reload-at="{{.}}"{{end}}>{{.Text}}</p>{{end}}</div>{{end}}
     {{if eq .State "no-token"}}
     <div class="empty-state">
         <p>elly lists the pull requests waiting on you, grouped by whose turn it is. It needs a GitHub token to read them.</p>
@@ -402,6 +419,7 @@ dialog.tokens label a { display: inline; padding: 0; font-size: inherit; color: 
         {{if .Token}}<p>polled <time class="polled" datetime="{{.LastRefreshed}}">{{.LastRefreshed}}</time> · <button type="button" class="poll">poll now</button></p>{{end}}
         {{if .RateLimitedUntil}}<p class="warn">rate limited until <time datetime="{{.RateLimitedUntil}}">{{.RateLimitedUntil}}</time></p>{{end}}
         {{range .Degradations}}<p class="warn" title="{{.Remedy}}">{{.Message}}</p>{{end}}
+        {{range .HealthQuiet}}<p class="health-quiet"{{with .ReloadAt}} data-reload-at="{{.}}"{{end}}>{{.Text}}</p>{{end}}
         <p class="tokens-line">{{with .Token}}Tokens{{if .ExpiresSoon}} · <span class="warn">{{.Name}} {{.Expires}}</span>{{end}}{{range $.OwnerTokens}}{{if .Refused}} · <span class="warn">{{.Owner}} refused</span>{{else if .ExpiresSoon}} · <span class="warn">{{.Owner}} {{.Expires}}</span>{{end}}{{end}}{{else}}<span class="warn">No token yet</span>{{end}} · <button type="button" class="tokens-open">manage</button></p>
         <p>{{with .Version}}elly {{.}} · {{end}}<button type="button" class="keys-open">keys</button></p>
     </div>
@@ -735,8 +753,20 @@ dialog.tokens label a { display: inline; padding: 0; font-size: inherit; color: 
             filter();
             tick();
             showPending();
+            scheduleHealth();
         }).catch(() => { /* the next change or the fallback tries again */ });
     };
+
+    // A health line can change by time alone (a report expiring into
+    // "has not reported"), with nothing written to elly: re-render then.
+    let healthTimer = 0;
+    const scheduleHealth = () => {
+        clearTimeout(healthTimer);
+        const at = Array.from(document.querySelectorAll("[data-reload-at]"), (el) => Date.parse(el.dataset.reloadAt)).filter((t) => !isNaN(t));
+        if (!at.length) return;
+        healthTimer = setTimeout(swap, Math.max(0, Math.min(...at) - Date.now()) + 1000);
+    };
+    scheduleHealth();
 
     // The stream sends the current version on connect and a new one per
     // change. A version other than the last one seen (also after elly

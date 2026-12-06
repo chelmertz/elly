@@ -376,3 +376,29 @@ func LinkNamesPr(prUrl, link string) bool {
 	}
 	return false
 }
+
+// Health statuses a tool reports for itself (PUT .../sources/{source}/health).
+const (
+	HealthOK      = "ok"
+	HealthPaused  = "paused"
+	HealthHeld    = "held"
+	HealthFailing = "failing"
+	HealthAuth    = "auth"
+)
+
+// HealthStatuses is every status a report may carry.
+var HealthStatuses = []string{HealthOK, HealthPaused, HealthHeld, HealthFailing, HealthAuth}
+
+// SourceHealth is a tool's last health report. Since and Runs count the
+// reports of this status in a row; a new status or a report after the
+// stored one expired starts them again.
+type SourceHealth struct {
+	Source     string
+	Status     string
+	Note       string
+	Since      time.Time
+	Runs       int
+	At         time.Time
+	NextTickAt time.Time
+	ExpiresAt  time.Time
+}

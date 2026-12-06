@@ -21,6 +21,11 @@ type NextData struct {
 	RefreshIntervalMinutes int
 	RateLimitedUntil       string
 	Degradations           []types.Degradation
+	// HealthBanners are the sticky lines over the groups: a tool that is
+	// paused, held, stopped, failing or silent. HealthQuiet are its
+	// "ticked · next" lines in the side nav.
+	HealthBanners []HealthBanner
+	HealthQuiet   []HealthBanner
 	SetupMode              bool
 	// State is what the page says before any row; see pageState.
 	State    pageState

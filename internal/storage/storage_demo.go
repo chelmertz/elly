@@ -181,3 +181,7 @@ func (s *StorageDemo) NotifySeen() map[string][]string { return nil }
 func (s *StorageDemo) PutAnnotation(string, types.Annotation, time.Time) error { return nil }
 
 func (s *StorageDemo) DeleteAnnotation(string, string) error { return nil }
+
+func (s *StorageDemo) PutSourceHealth(types.SourceHealth) error { return nil }
+
+func (s *StorageDemo) SourceHealth() ([]types.SourceHealth, error) { return nil, nil }

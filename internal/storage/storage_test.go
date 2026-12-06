@@ -1346,3 +1346,41 @@ func TestNewStorage_RefusesADatabaseThatIsNotWAL(t *testing.T) {
 	}()
 	NewStorage(slog.New(slog.NewTextHandler(io.Discard, nil)), ":memory:")
 }
+
+// A report of the stored status counts on from it; another status, or one
+// after the stored report expired, starts over. A login change keeps the
+// rows: they are about the tool, not the PRs.
+func TestPutSourceHealthCountsRunsOfOneStatus(t *testing.T) {
+	s := setupTestStorage(t)
+	t0 := time.Unix(1_800_000_000, 0)
+	put := func(status string, at time.Time) types.SourceHealth {
+		t.Helper()
+		if err := s.PutSourceHealth(types.SourceHealth{Source: "claude-review", Status: status, Note: "n", At: at, NextTickAt: at.Add(5 * time.Minute), ExpiresAt: at.Add(time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+		hs, err := s.SourceHealth()
+		if err != nil || len(hs) != 1 {
+			t.Fatalf("%v %+v", err, hs)
+		}
+		return hs[0]
+	}
+	if h := put(types.HealthFailing, t0); h.Runs != 1 || !h.Since.Equal(t0) {
+		t.Errorf("first: %+v", h)
+	}
+	if h := put(types.HealthFailing, t0.Add(5*time.Minute)); h.Runs != 2 || !h.Since.Equal(t0) {
+		t.Errorf("same status: %+v", h)
+	}
+	if h := put(types.HealthOK, t0.Add(10*time.Minute)); h.Runs != 1 || !h.Since.Equal(t0.Add(10*time.Minute)) {
+		t.Errorf("new status: %+v", h)
+	}
+	late := t0.Add(10*time.Minute + 2*time.Hour)
+	if h := put(types.HealthOK, late); h.Runs != 1 || !h.Since.Equal(late) {
+		t.Errorf("after expiry: %+v", h)
+	}
+	if err := s.StorePAT("github_pat_x", "someone-else", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if hs, _ := s.SourceHealth(); len(hs) != 1 {
+		t.Errorf("a login change dropped health: %+v", hs)
+	}
+}

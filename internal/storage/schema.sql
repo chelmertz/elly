@@ -74,3 +74,18 @@ create table if not exists annotations (
     handover     boolean not null default 0,
     primary key (pr_url, source)
 );
+
+-- One row per tool that reports its own health (-health-sources). since
+-- and runs count reports of the same status in a row; read with now, an
+-- expired row means the tool went silent. Survives a login change: it is
+-- about the tool, not the PRs.
+create table if not exists source_health (
+    source       text primary key,
+    status       text not null check (status in ('ok', 'paused', 'held', 'failing', 'auth')),
+    note         text not null default '',
+    since_unix   integer not null,
+    runs         integer not null,
+    at_unix      integer not null,
+    next_unix    integer not null,
+    expires_unix integer not null
+);

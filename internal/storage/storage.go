@@ -128,6 +128,13 @@ type Storage interface {
 	// Expired annotations are purged on every write.
 	PutAnnotation(prUrl string, a types.Annotation, expiresAt time.Time) error
 	DeleteAnnotation(prUrl, source string) error
+	// PutSourceHealth stores h as its source's report at h.At, carrying
+	// Since and Runs over from the stored report when the status is the
+	// same and that report had not expired.
+	PutSourceHealth(h types.SourceHealth) error
+	// SourceHealth is every stored report, expired ones included: an
+	// expired one is how a silent tool shows.
+	SourceHealth() ([]types.SourceHealth, error)
 }
 
 type DbStorage struct {
@@ -980,4 +987,51 @@ func (s *DbStorage) decodeMentions(url, raw string) (m []types.Mention, ok bool)
 		return nil, false
 	}
 	return m, true
+}
+
+func (s *DbStorage) PutSourceHealth(h types.SourceHealth) error {
+	ctx := context.Background()
+	tx, err := s.rawDb.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("could not store source health: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	since, runs := h.At.Unix(), 1
+	var status string
+	var oldSince, oldRuns, oldExpires int64
+	err = tx.QueryRowContext(ctx, `select status, since_unix, runs, expires_unix from source_health where source = ?`, h.Source).Scan(&status, &oldSince, &oldRuns, &oldExpires)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return fmt.Errorf("could not read source health: %w", err)
+	case status == h.Status && oldExpires > h.At.Unix():
+		since, runs = oldSince, int(oldRuns)+1
+	}
+	if _, err := tx.ExecContext(ctx, `insert into source_health (source, status, note, since_unix, runs, at_unix, next_unix, expires_unix)
+		values (?, ?, ?, ?, ?, ?, ?, ?)
+		on conflict (source) do update set status = excluded.status, note = excluded.note, since_unix = excluded.since_unix,
+			runs = excluded.runs, at_unix = excluded.at_unix, next_unix = excluded.next_unix, expires_unix = excluded.expires_unix`,
+		h.Source, h.Status, h.Note, since, runs, h.At.Unix(), h.NextTickAt.Unix(), h.ExpiresAt.Unix()); err != nil {
+		return fmt.Errorf("could not store source health: %w", err)
+	}
+	return tx.Commit()
+}
+
+func (s *DbStorage) SourceHealth() ([]types.SourceHealth, error) {
+	rows, err := s.rawDb.QueryContext(context.Background(), `select source, status, note, since_unix, runs, at_unix, next_unix, expires_unix from source_health order by source`)
+	if err != nil {
+		return nil, fmt.Errorf("could not read source health: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []types.SourceHealth
+	for rows.Next() {
+		var h types.SourceHealth
+		var since, at, next, expires int64
+		if err := rows.Scan(&h.Source, &h.Status, &h.Note, &since, &h.Runs, &at, &next, &expires); err != nil {
+			return nil, fmt.Errorf("could not read source health: %w", err)
+		}
+		h.Since, h.At, h.NextTickAt, h.ExpiresAt = time.Unix(since, 0), time.Unix(at, 0), time.Unix(next, 0), time.Unix(expires, 0)
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }

@@ -134,6 +134,26 @@ from `claude-review` must name one, and elly never reads what a link does
 from its label or path. The source name is a label, not authentication: the
 bearer token is the lock. `GET /api/v0/prs` returns each PR's live annotations.
 
+## Tool health
+
+A tool named in `-health-sources` (comma-separated) reports its own health
+with `PUT /api/v0/sources/<source>/health`, under the same bearer token:
+
+```json
+{"status": "failing", "note": "GitHub did not answer in time", "nextTickAt": "2026-12-06T10:05:00Z", "expiresAt": "2026-12-06T10:35:00Z"}
+```
+
+`status` is `ok`, `paused`, `held`, `failing` or `auth`. The note follows the
+annotation note rules, and `expiresAt` is at most 3 hours away. elly counts
+the reports of one status in a row. Anything but `ok` shows as a wide banner
+stuck to the top of the page: `paused`, `held` and `auth` at once, `failing`
+from its second run in a row. A report that expires, or a named tool that has
+not reported within 3 hours of elly starting, shows as "has not reported". An
+`ok` report, or a single failure, shows as a quiet line in the side nav with
+the next run's time. Health shows on the page only, and in no JSON: a tool's
+words never read as elly's. The list of sources is a consistency check, not
+authentication.
+
 ## What elly lets in
 
 elly listens on localhost, where every web page the browser has open can send

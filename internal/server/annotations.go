@@ -254,6 +254,8 @@ func registerAnnotationRoutes(mux *http.ServeMux, cfg HttpServerConfig) {
 		return u, true
 	}
 
+	registerHealthRoute(mux, cfg, authorized)
+
 	mux.HandleFunc("PUT /api/v0/prs/{prUrl}/annotations/{source}", func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(w, r) {
 			return

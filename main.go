@@ -34,6 +34,7 @@ var verboseFlag = flag.Bool("verbose", false, "verbose logging")
 var notifyFlag = flag.Bool("notify", false, "send a desktop notification (notify-send) when a PR gains a reason to act")
 var annotationSchemes = flag.String("annotation-schemes", "", "comma-separated link schemes annotations may use besides https, e.g. claude-review")
 var annotationTokenFile = flag.String("annotation-token-file", "", "where to write the bearer token annotation writes need (default: $XDG_RUNTIME_DIR/elly/annotation-token; no XDG_RUNTIME_DIR disables annotation writes)")
+var healthSources = flag.String("health-sources", "", "comma-separated tools whose health reports elly shows, e.g. claude-review; one that stops reporting shows as silent")
 var recordDir = flag.String("record", "", "development: run one poll, write it anonymised to the next free poll-N.json in this directory, and exit")
 var recordOwners = flag.String("record-owners", "", "comma-separated repo owners -record keeps; every other PR is left out of the recording")
 var allowedHosts = flag.String("allowed-hosts", "", "comma-separated Host values elly answers besides loopback names on the listen port, e.g. elly.example behind a reverse proxy (port included unless it is the scheme's default)")
@@ -176,6 +177,8 @@ func main() {
 		SetupMode:         setupMode,
 		AnnotationToken:   annotationToken,
 		AnnotationSchemes: splitOwners(*annotationSchemes),
+		HealthSources:     splitOwners(*healthSources),
+		Started:           time.Now(),
 		AllowedHosts:      splitOwners(*allowedHosts),
 		GithubURL:         apiURL,
 		Changes:           changes,
