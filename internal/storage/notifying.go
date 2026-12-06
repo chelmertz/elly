@@ -99,3 +99,8 @@ func (n notifying) PutSourceHealth(h types.SourceHealth) error {
 	defer n.changed()
 	return n.Storage.PutSourceHealth(h)
 }
+
+func (n notifying) PutSourceGraph(source, body string, expiresAt time.Time) error {
+	defer n.changed()
+	return n.Storage.PutSourceGraph(source, body, expiresAt)
+}

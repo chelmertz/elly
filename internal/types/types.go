@@ -153,6 +153,10 @@ type Annotation struct {
 	// else's, goes to "Handed over". Without it, handled and running still
 	// drop the PR's review-owed reasons, and the author has the next move.
 	Handover bool `json:"handover"`
+	// StateKey is the tool's own name for the state behind the row, lit in
+	// the tool's graph (PUT .../sources/{source}/graph). elly checks its
+	// form only: a key the graph lacks lights nothing.
+	StateKey string `json:"stateKey"`
 }
 
 type AnnotationLink struct {

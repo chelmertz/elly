@@ -76,6 +76,9 @@ func validateAnnotation(source, prUrl string, body io.Reader, schemes []string, 
 		ExpiresAt string `json:"expiresAt"`
 		// Handover is optional, and false when left out.
 		Handover bool `json:"handover"`
+		// StateKey is optional; only its form is checked, never against
+		// the source's graph, so a display field cannot refuse a row.
+		StateKey string `json:"stateKey"`
 	}
 	dec := json.NewDecoder(body)
 	dec.DisallowUnknownFields()
@@ -95,10 +98,13 @@ func validateAnnotation(source, prUrl string, body io.Reader, schemes []string, 
 	if err := plainText(req.Note, maxAnnotationNote); err != nil {
 		return types.Annotation{}, time.Time{}, fmt.Errorf("note: %w", err)
 	}
+	if err := plainText(req.StateKey, maxStateKey); err != nil {
+		return types.Annotation{}, time.Time{}, fmt.Errorf("stateKey: %w", err)
+	}
 	if len(req.Links) > maxAnnotationLinks {
 		return types.Annotation{}, time.Time{}, fmt.Errorf("at most %d links", maxAnnotationLinks)
 	}
-	a := types.Annotation{Source: source, State: req.State, Note: req.Note, ExpiresAt: req.ExpiresAt, Handover: req.Handover, Links: []types.AnnotationLink{}}
+	a := types.Annotation{Source: source, State: req.State, Note: req.Note, ExpiresAt: req.ExpiresAt, Handover: req.Handover, StateKey: req.StateKey, Links: []types.AnnotationLink{}}
 	primaries := 0
 	for i, l := range req.Links {
 		if l.Primary {
@@ -255,6 +261,7 @@ func registerAnnotationRoutes(mux *http.ServeMux, cfg HttpServerConfig) {
 	}
 
 	registerHealthRoute(mux, cfg, authorized)
+	registerGraphRoute(mux, cfg, authorized)
 
 	mux.HandleFunc("PUT /api/v0/prs/{prUrl}/annotations/{source}", func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(w, r) {

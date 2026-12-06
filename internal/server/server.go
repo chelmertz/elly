@@ -296,6 +296,11 @@ func routes(webConfig HttpServerConfig) *http.ServeMux {
 			webConfig.Logger.Warn("could not read source health", slog.Any("error", err))
 		}
 		data.HealthBanners, data.HealthQuiet = healthView(health, webConfig.HealthSources, webConfig.Started, time.Now())
+		graphs, err := webConfig.Store.SourceGraphs(time.Now())
+		if err != nil {
+			webConfig.Logger.Warn("could not read source graphs", slog.Any("error", err))
+		}
+		attachGraphs(data.Groups, parseGraphs(graphs, webConfig.HealthSources))
 		data.SetupMode = !found
 		data.State = pageStateOf(found, storedPrs.LastFetched, data.rowCount(), data.OnYou)
 		data.Version = webConfig.Version

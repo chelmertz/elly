@@ -146,6 +146,11 @@ type nextRow struct {
 	HelpTitle string
 	BuryUrl   string
 	Buried    bool
+	// Graph is the deciding annotation's source's state graph with its
+	// stateKey lit; nil without a key or a graph.
+	Graph *graphView
+	// stateSource and stateKey are the deciding annotation's, for Graph.
+	stateSource, stateKey string
 }
 
 // nextTag is the deciding annotation's source and state on the row: its
@@ -244,6 +249,7 @@ func buildNext(prs []types.ViewPr, username string, now time.Time, schemes []str
 			Buried:      pr.Buried,
 		}
 		if decides != nil {
+			row.stateSource, row.stateKey = decides.Source, decides.StateKey
 			if decides.State == types.AnnotationNeedsYou || decides.State == types.AnnotationStuck {
 				row.Ask = decides.Note
 			} else {

@@ -185,3 +185,7 @@ func (s *StorageDemo) DeleteAnnotation(string, string) error { return nil }
 func (s *StorageDemo) PutSourceHealth(types.SourceHealth) error { return nil }
 
 func (s *StorageDemo) SourceHealth() ([]types.SourceHealth, error) { return nil, nil }
+
+func (s *StorageDemo) PutSourceGraph(string, string, time.Time) error { return nil }
+
+func (s *StorageDemo) SourceGraphs(time.Time) (map[string]string, error) { return nil, nil }

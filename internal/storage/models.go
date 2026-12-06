@@ -13,6 +13,7 @@ type Annotation struct {
 	ExpiresAt   string
 	ExpiresUnix int64
 	Handover    bool
+	StateKey    string
 }
 
 type Meta struct {
@@ -50,6 +51,23 @@ type Pr struct {
 	Mentions                 string
 	MentionsReadable         bool
 	RawJsonResponse          []byte
+}
+
+type SourceGraph struct {
+	Source      string
+	Body        string
+	ExpiresUnix int64
+}
+
+type SourceHealth struct {
+	Source      string
+	Status      string
+	Note        string
+	SinceUnix   int64
+	Runs        int64
+	AtUnix      int64
+	NextUnix    int64
+	ExpiresUnix int64
 }
 
 type Token struct {

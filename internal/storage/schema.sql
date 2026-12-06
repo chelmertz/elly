@@ -70,8 +70,10 @@ create table if not exists annotations (
     links        text not null default '[]',
     expires_at   text not null,
     expires_unix integer not null,
-    -- last, where the add column in NewStorage puts it on an older table
+    -- last, where the add columns in NewStorage put them on an older table
     handover     boolean not null default 0,
+    -- the tool's own name for the state behind the row, lit in its graph
+    state_key    text not null default '',
     primary key (pr_url, source)
 );
 
@@ -87,5 +89,14 @@ create table if not exists source_health (
     runs         integer not null,
     at_unix      integer not null,
     next_unix    integer not null,
+    expires_unix integer not null
+);
+
+-- One drawing per tool (PUT .../sources/{source}/graph), as validated:
+-- shown in a row's panel with the row's state_key lit, ignored once
+-- expired or once its source leaves -health-sources.
+create table if not exists source_graph (
+    source       text primary key,
+    body         text not null,
     expires_unix integer not null
 );

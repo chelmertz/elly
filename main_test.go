@@ -735,3 +735,7 @@ func TestPollDue(t *testing.T) {
 func (s *testStorage) PutSourceHealth(types.SourceHealth) error { return nil }
 
 func (s *testStorage) SourceHealth() ([]types.SourceHealth, error) { return nil, nil }
+
+func (s *testStorage) PutSourceGraph(string, string, time.Time) error { return nil }
+
+func (s *testStorage) SourceGraphs(time.Time) (map[string]string, error) { return nil, nil }

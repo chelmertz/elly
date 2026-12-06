@@ -154,6 +154,17 @@ the next run's time. Health shows on the page only, and in no JSON: a tool's
 words never read as elly's. The list of sources is a consistency check, not
 authentication.
 
+A tool in the same list may send its state graph, a drawing elly shows in a
+row's panel: `PUT /api/v0/sources/<source>/graph` with boxes (each a state,
+with its kinds), arrows (a path `M x y C x y x y x y` in integers 0-4000, and a
+label) and an `expiresAt` at most 24 hours away. elly keeps no model of the
+states; it draws the boxes and arrows, sized to the panel. An annotation's
+optional `stateKey` names the state behind the row, and the panel lights the
+box or kind with that key in the deciding annotation's own source's graph.
+elly checks the key's form only: a key the graph lacks lights nothing, and
+never refuses a row. An expired graph, or one whose source left the list,
+draws nothing. The graph is in no JSON.
+
 ## What elly lets in
 
 elly listens on localhost, where every web page the browser has open can send

@@ -507,7 +507,7 @@ func (q *Queries) ListPrs(ctx context.Context) ([]Pr, error) {
 }
 
 const liveAnnotations = `-- name: LiveAnnotations :many
-select pr_url, source, state, note, links, expires_at, handover from annotations
+select pr_url, source, state, note, links, expires_at, handover, state_key from annotations
 where expires_unix > ? order by pr_url, source
 `
 
@@ -519,6 +519,7 @@ type LiveAnnotationsRow struct {
 	Links     string
 	ExpiresAt string
 	Handover  bool
+	StateKey  string
 }
 
 func (q *Queries) LiveAnnotations(ctx context.Context, expiresUnix int64) ([]LiveAnnotationsRow, error) {
@@ -538,6 +539,7 @@ func (q *Queries) LiveAnnotations(ctx context.Context, expiresUnix int64) ([]Liv
 			&i.Links,
 			&i.ExpiresAt,
 			&i.Handover,
+			&i.StateKey,
 		); err != nil {
 			return nil, err
 		}
@@ -594,8 +596,8 @@ func (q *Queries) PurgeExpiredAnnotations(ctx context.Context, expiresUnix int64
 }
 
 const putAnnotation = `-- name: PutAnnotation :exec
-replace into annotations (pr_url, source, state, note, links, expires_at, expires_unix, handover)
-values (?, ?, ?, ?, ?, ?, ?, ?)
+replace into annotations (pr_url, source, state, note, links, expires_at, expires_unix, handover, state_key)
+values (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type PutAnnotationParams struct {
@@ -607,6 +609,7 @@ type PutAnnotationParams struct {
 	ExpiresAt   string
 	ExpiresUnix int64
 	Handover    bool
+	StateKey    string
 }
 
 func (q *Queries) PutAnnotation(ctx context.Context, arg PutAnnotationParams) error {
@@ -619,6 +622,7 @@ func (q *Queries) PutAnnotation(ctx context.Context, arg PutAnnotationParams) er
 		arg.ExpiresAt,
 		arg.ExpiresUnix,
 		arg.Handover,
+		arg.StateKey,
 	)
 	return err
 }

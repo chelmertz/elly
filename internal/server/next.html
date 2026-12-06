@@ -250,6 +250,19 @@ nav.side { flex: 1 1 160px; max-width: 200px; padding-top: var(--s2); }
 .health p { margin: 0; }
 .health p + p { margin-top: var(--s1); }
 nav.side .health-quiet { color: var(--muted); }
+/* A tool's state graph in the panel, sized by the panel, never by the
+   drawing; the row's state is lit. */
+.panel .graph { grid-column: 1 / -1; overflow: hidden; }
+.panel .graph svg { width: 100%; height: auto; display: block; font: 12px var(--sans); }
+.panel .graph .edge { fill: none; stroke: var(--faint); }
+.panel .graph marker path { fill: var(--faint); }
+.panel .graph .edge-label { fill: var(--muted); font-size: 10px; }
+.panel .graph .node rect { fill: var(--raised); stroke: var(--chip); }
+.panel .graph .node.pseudo rect { stroke-dasharray: 4 3; fill: none; }
+.panel .graph .node text { fill: var(--fg2); }
+.panel .graph .node.lit rect { stroke: var(--amber); stroke-width: 2; }
+.panel .graph .kind.lit { fill: var(--amber); font-weight: 700; }
+.panel .state-key { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 .empty-state { padding: var(--s6) 0 0 var(--title-x); max-width: 60ch; }
 .empty-state p { margin: 0 0 var(--s3); }
 .empty-state .hint { color: var(--muted); }
@@ -391,11 +404,19 @@ dialog.tokens label a { display: inline; padding: 0; font-size: inherit; color: 
                     <div>
                         <h3>State</h3>
                         <ul>{{range $r.State}}<li>{{.}}</li>{{end}}</ul>
+                        {{with $r.Graph}}<p class="state-key">{{.Source}}: {{.Key}}{{if not .Lit}} (not in its graph){{end}}</p>{{end}}
                         <div class="links">
                             <button type="button" class="bury" data-url="{{$r.BuryUrl}}">{{if $r.Buried}}Unbury{{else}}Bury{{end}}</button>
                             {{range $r.Links}}<a href="{{.Href}}"{{with .Verb}} title="{{.}}"{{end}}>{{.Label}}</a>{{end}}
                         </div>
                     </div>
+                    {{with $r.Graph}}{{$g := .}}<div class="graph">
+                        <svg viewBox="0 0 {{.W}} {{.H}}" role="img" aria-label="{{.Source}} states, {{.Key}} lit">
+                            <defs><marker id="{{.Id}}-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+                            {{range .Arrows}}<path class="edge" d="{{.Path}}" marker-end="url(#{{$g.Id}}-arrow)"/><text class="edge-label" x="{{.LX}}" y="{{.LY}}">{{.Label}}</text>{{end}}
+                            {{range .Boxes}}<g class="node{{if .Lit}} lit{{end}}{{if .Pseudo}} pseudo{{end}}"><rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}" rx="6"/><text x="{{.X}}" dx="10" y="{{.Y}}" dy="18">{{.Title}}</text>{{range .Kinds}}<text class="kind{{if .Lit}} lit{{end}}" x="{{.X}}" y="{{.Y}}">{{.Name}}</text>{{end}}</g>{{end}}
+                        </svg>
+                    </div>{{end}}
                 </div>
             </li>
         {{end}}

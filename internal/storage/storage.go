@@ -135,6 +135,10 @@ type Storage interface {
 	// SourceHealth is every stored report, expired ones included: an
 	// expired one is how a silent tool shows.
 	SourceHealth() ([]types.SourceHealth, error)
+	// PutSourceGraph stores body, a validated drawing, as source's graph.
+	PutSourceGraph(source, body string, expiresAt time.Time) error
+	// SourceGraphs is each source's unexpired graph body at now.
+	SourceGraphs(now time.Time) (map[string]string, error)
 }
 
 type DbStorage struct {
@@ -200,6 +204,7 @@ func NewStorage(logger *slog.Logger, dbPath string) *DbStorage {
 		// before widenAnnotationStates, whose copy needs the columns of
 		// schema.sql in its order
 		`alter table annotations add column handover boolean not null default 0`,
+		`alter table annotations add column state_key text not null default ''`,
 	} {
 		if _, err := db.ExecContext(ctx, alter); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			check(err)
@@ -941,6 +946,7 @@ func (s *DbStorage) PutAnnotation(prUrl string, a types.Annotation, expiresAt ti
 		ExpiresAt:   a.ExpiresAt,
 		ExpiresUnix: expiresAt.Unix(),
 		Handover:    a.Handover,
+		StateKey:    a.StateKey,
 	})
 }
 
@@ -958,7 +964,7 @@ func (s *DbStorage) liveAnnotations(now time.Time) map[string][]types.Annotation
 	}
 	out := make(map[string][]types.Annotation)
 	for _, r := range rows {
-		a := types.Annotation{Source: r.Source, State: r.State, Note: r.Note, ExpiresAt: r.ExpiresAt, Handover: r.Handover}
+		a := types.Annotation{Source: r.Source, State: r.State, Note: r.Note, ExpiresAt: r.ExpiresAt, Handover: r.Handover, StateKey: r.StateKey}
 		if err := json.Unmarshal([]byte(r.Links), &a.Links); err != nil {
 			s.logger.Warn("could not parse annotation links", slog.String("pr_url", r.PrUrl), slog.Any("error", err))
 			continue
@@ -1032,6 +1038,30 @@ func (s *DbStorage) SourceHealth() ([]types.SourceHealth, error) {
 		}
 		h.Since, h.At, h.NextTickAt, h.ExpiresAt = time.Unix(since, 0), time.Unix(at, 0), time.Unix(next, 0), time.Unix(expires, 0)
 		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+func (s *DbStorage) PutSourceGraph(source, body string, expiresAt time.Time) error {
+	if _, err := s.rawDb.ExecContext(context.Background(), `replace into source_graph (source, body, expires_unix) values (?, ?, ?)`, source, body, expiresAt.Unix()); err != nil {
+		return fmt.Errorf("could not store source graph: %w", err)
+	}
+	return nil
+}
+
+func (s *DbStorage) SourceGraphs(now time.Time) (map[string]string, error) {
+	rows, err := s.rawDb.QueryContext(context.Background(), `select source, body from source_graph where expires_unix > ?`, now.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("could not read source graphs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var src, body string
+		if err := rows.Scan(&src, &body); err != nil {
+			return nil, fmt.Errorf("could not read source graphs: %w", err)
+		}
+		out[src] = body
 	}
 	return out, rows.Err()
 }

@@ -15,11 +15,11 @@ import (
 var (
 	shownWrites = []string{"StoreRepoPrs", "Bury", "Unbury", "SetRateLimitUntil", "StorePAT", "ClearPAT",
 		"PutOwnerPAT", "DeleteOwnerPAT", "SetOwnerPollState", "SetPATExpiry", "SetOwnerPATExpiry",
-		"SetPATOwner", "StoreDegradations", "PutAnnotation", "DeleteAnnotation", "PutSourceHealth"}
+		"SetPATOwner", "StoreDegradations", "PutAnnotation", "DeleteAnnotation", "PutSourceHealth", "PutSourceGraph"}
 	// IsRateLimitActive only clears a limit already past, which the page
 	// already hides; StoreNotifySeen is never shown.
 	silentMethods = []string{"Prs", "GetPr", "IsRateLimitActive", "GetRateLimitUntil", "GetPAT", "OwnerPATs",
-		"Degradations", "StoreNotifySeen", "NotifySeen", "SourceHealth"}
+		"Degradations", "StoreNotifySeen", "NotifySeen", "SourceHealth", "SourceGraphs"}
 )
 
 func TestEveryStorageMethodIsClassified(t *testing.T) {
@@ -53,6 +53,7 @@ func TestNotifyingBumpsOnEveryShownWrite(t *testing.T) {
 		},
 		"DeleteAnnotation": func() { _ = s.DeleteAnnotation("https://github.com/a/b/pull/1", "x") },
 		"DeleteOwnerPAT":   func() { _, _ = s.DeleteOwnerPAT("acme") },
+		"PutSourceGraph":  func() { _ = s.PutSourceGraph("x", "{}", now.Add(time.Hour)) },
 		"PutSourceHealth": func() {
 			_ = s.PutSourceHealth(types.SourceHealth{Source: "x", Status: types.HealthOK, At: now, NextTickAt: now, ExpiresAt: now.Add(time.Hour)})
 		},
