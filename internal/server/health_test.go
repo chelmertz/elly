@@ -35,7 +35,8 @@ func TestValidateHealth(t *testing.T) {
 		{"note too long", "claude-review", healthBody("failing", strings.Repeat("n", 301), in15), false},
 		{"expiry at the cap", "claude-review", healthBody("ok", "", testNow.Add(3*time.Hour)), true},
 		{"expiry past the cap", "claude-review", healthBody("ok", "", testNow.Add(3*time.Hour+time.Second)), false},
-		{"expiry too soon", "claude-review", healthBody("ok", "", testNow.Add(30*time.Second)), false},
+		{"expiry under the minimum", "claude-review", healthBody("ok", "", testNow.Add(minAnnotationTTL-time.Second)), false},
+		{"expiry at the minimum", "claude-review", healthBody("ok", "", testNow.Add(minAnnotationTTL)), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -111,6 +112,7 @@ func TestHealthView(t *testing.T) {
 		{"failing twice", []types.SourceHealth{row(types.HealthFailing, 2)}, started, "claude-review failing since ", ""},
 		{"expired", []types.SourceHealth{func() types.SourceHealth { r := row(types.HealthOK, 1); r.ExpiresAt = now; return r }()}, started, "claude-review has not reported since ", ""},
 		{"never, past the grace", nil, started, "claude-review has not reported to this elly", ""},
+		{"never, at the grace", nil, now.Add(-silentAfterStart), "claude-review has not reported to this elly", ""},
 		{"never, within the grace", nil, now.Add(-time.Hour), "", "claude-review has not reported yet"},
 		{"a source no longer expected", []types.SourceHealth{{Source: "gone", Status: types.HealthFailing, Runs: 9, ExpiresAt: now.Add(time.Hour)}, row(types.HealthOK, 1)}, started, "", "claude-review ticked "},
 	}

@@ -1384,3 +1384,22 @@ func TestPutSourceHealthCountsRunsOfOneStatus(t *testing.T) {
 		t.Errorf("a login change dropped health: %+v", hs)
 	}
 }
+
+// A graph is read back until its expiry, and a later PUT replaces it.
+func TestSourceGraphsUntilExpiry(t *testing.T) {
+	s := setupTestStorage(t)
+	t0 := time.Unix(1_800_000_000, 0)
+	for _, g := range []struct{ src, body string }{{"claude-review", `{"old":1}`}, {"claude-review", `{"new":1}`}, {"brief", `{}`}} {
+		exp := t0.Add(time.Hour)
+		if g.src == "brief" {
+			exp = t0.Add(time.Minute)
+		}
+		if err := s.PutSourceGraph(g.src, g.body, exp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.SourceGraphs(t0.Add(time.Minute))
+	if err != nil || len(got) != 1 || got["claude-review"] != `{"new":1}` {
+		t.Errorf("SourceGraphs = %v, %v; want only claude-review's latest", got, err)
+	}
+}

@@ -18,5 +18,5 @@
 # One new survivor takes efficacy under the threshold; kill it or add it here.
 unleash:
   threshold:
-    efficacy: 97.5
+    efficacy: 97.8
     mutant-coverage: 84.7
