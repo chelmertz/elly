@@ -8,6 +8,11 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Mutate the lines changed since this ref"
+        default: HEAD~1
 
 jobs:
 
@@ -35,3 +40,31 @@ jobs:
       uses: golangci/golangci-lint-action@1e7e51e771db61008b38414a730f564565cf7c20 # v9.2.0
       with:
         version: v2.15.0
+
+  mutation-diff:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      with:
+        persist-credentials: false
+        # The diff needs the pushed range's base in the clone.
+        fetch-depth: 0
+
+    - name: Set up Go
+      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+      with:
+        go-version-file: go.mod
+
+    # The push's previous head, or a manual run's input; HEAD~1 when the old
+    # head is gone from history (a force push).
+    - name: Mutation on the pushed lines
+      env:
+        BEFORE: ${{ github.event.before || inputs.base }}
+      run: |
+        base=HEAD~1
+        if [ -n "$BEFORE" ] && git rev-parse -q --verify "$BEFORE^{commit}" >/dev/null; then base=$BEFORE; fi
+        make mutate-diff BASE="$base"
