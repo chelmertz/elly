@@ -163,3 +163,38 @@ func TestPagePile(t *testing.T) {
 		{Url: "https://github.com/o/s/pull/9", Title: "alone", Author: "me", RepoOwner: "o", RepoName: "s", LastUpdated: now, ThreadsActionable: 1},
 	})
 }
+
+// Rows with nothing to answer, such as PRs to re-request, say no "0 threads".
+func TestPileWithoutThreadsSaysNoCount(t *testing.T) {
+	now := time.Date(2026, 12, 23, 17, 0, 0, 0, time.Local)
+	var prs []types.ViewPr
+	for i := range 4 {
+		pr := owedReply(fmt.Sprint(i+1), 0, now, now)
+		pr.RereviewFrom = []string{"x"}
+		prs = append(prs, pr)
+	}
+	for _, g := range buildNext(prs, "me", now, nil).Groups {
+		if g.Slug != "unblock" {
+			continue
+		}
+		if len(g.Rows) != 4 || g.Rows[0].Pile == nil {
+			t.Fatalf("no pile among %d rows", len(g.Rows))
+		}
+		if head := g.Rows[0].Pile; head.Verb != "Re-request" || !slices.Equal(head.Facts, []string{"all opened today"}) {
+			t.Errorf("pile %+v", *head)
+		}
+	}
+}
+
+func TestIdPartKeepsLettersAndDigitsOnly(t *testing.T) {
+	// ` { / : are the neighbours of a, z, 0 and 9
+	if got, want := idPart("azAZ09`{/: ·"), "azaz09------"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestPlural(t *testing.T) {
+	if one, two := plural(1, "thread"), plural(2, "thread"); one != "1 thread" || two != "2 threads" {
+		t.Errorf("%q, %q", one, two)
+	}
+}
