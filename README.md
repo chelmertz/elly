@@ -48,6 +48,14 @@ your previous visit, remembered in the browser only. The page follows the
 system's light or dark theme. `/next`, where it lived beside the old page,
 redirects to `/`.
 
+A Reply button carries the number of threads that wait on you. Four or more
+rows of one author in one repository that need the same thing, such as ten
+replies, are a pile: one line saying how many PRs and threads, how many were
+opened today, and what they share, folded until you click it, press enter or
+o on it, filter, or follow a link to a row in it. The rows in it are ordered
+by threads, fewest first. A row where a tool asks you something is never in
+a pile, and neither are the rows one click from done.
+
 elly offers no actions of its own beyond the PR's page. An add-on offers one
 with a primary link on an `info` annotation (see Annotations): claude-review
 puts Start on a review asked of you in its `review_repos`. Without the
@@ -94,7 +102,8 @@ tool replaces with another state when it finishes. `needs_you` counts the PR
 whatever it scored, and wins over `handled` and `running`. `stuck` counts like
 `needs_you` and says nothing but the user will move the PR; the page marks its
 row with an amber edge. `info` changes nothing about the score and only puts
-its links on the row. A `handled` or `running` annotation may also say
+its links on the row, and its note beside the source's name when no annotation
+of another state decides the row. A `handled` or `running` annotation may also say
 `"handover": true` (refused on any other state; left out, it is false): on
 someone else's PR it puts the row in the folded "Handed over" group, from any
 source, with the reason "<source> handled" or "<source> is on it". Without it,

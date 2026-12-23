@@ -1423,6 +1423,7 @@ const searchPrsQuery = `query($search: String!) {
             }
           }
           reviewDecision
+          createdAt
           updatedAt
           author {
             login

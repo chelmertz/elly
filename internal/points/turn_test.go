@@ -52,7 +52,7 @@ func TestTurnOf(t *testing.T) {
 		{"needs_you without a primary link opens the PR", types.ViewPr{Author: "a", Annotations: []types.Annotation{{Source: "claude-review", State: types.AnnotationNeedsYou, Links: []types.AnnotationLink{{Label: "Answer", Url: "claude-review://o/r/1/attach"}}}}, LastUpdated: fresh}, GroupWaiting, "Check"},
 		{"needs_you annotation waits for me", types.ViewPr{Author: "a", Annotations: []types.Annotation{{Source: "claude-review", State: types.AnnotationNeedsYou}}, LastUpdated: fresh}, GroupWaiting, "Check"},
 		{"approve link is one click", types.ViewPr{Author: "a", HeadRefOid: headSha, ReviewRequestedFromUsers: []string{me}, Asked: types.AskedRequested, Annotations: []types.Annotation{{Source: "claude-review", State: types.AnnotationNeedsYou, Links: approveLink}}, LastUpdated: fresh}, GroupOneClick, "Approve"},
-		{"approve link on a red PR is not one click", types.ViewPr{Author: "a", HeadRefOid: headSha, ChecksState: "FAILURE", Annotations: []types.Annotation{{Source: "claude-review", State: types.AnnotationNeedsYou, Links: approveLink}}, LastUpdated: fresh}, GroupWaiting, "Check"},
+		{"approve link on a red PR is one click too", types.ViewPr{Author: "a", HeadRefOid: headSha, ChecksState: "FAILURE", Annotations: []types.Annotation{{Source: "claude-review", State: types.AnnotationNeedsYou, Links: approveLink}}, LastUpdated: fresh}, GroupOneClick, "Approve"},
 		{"another tool's handled drops the review request", types.ViewPr{Author: "a", ReviewRequestedFromUsers: []string{me}, Asked: types.AskedRequested, Annotations: []types.Annotation{{Source: "x", State: types.AnnotationHandled}}, LastUpdated: fresh}, GroupOnOthers, "GitHub"},
 		{"an info annotation leaves a reply owed", types.ViewPr{Author: "a", ThreadsActionable: 2, Annotations: []types.Annotation{{Source: "x", State: types.AnnotationInfo}}, LastUpdated: fresh}, GroupWaiting, "Reply"},
 		{"an info annotation leaves a review owed", types.ViewPr{Author: "a", ReviewRequestedFromUsers: []string{me}, Asked: types.AskedRequested, Annotations: []types.Annotation{{Source: "x", State: types.AnnotationInfo}}, LastUpdated: fresh}, GroupWaiting, "Review"},
@@ -200,10 +200,10 @@ func TestTurnVerbFollowsOnlyALinkToThisPr(t *testing.T) {
 	}
 }
 
-// On a red PR an approve link is not the row's action: the button must not
-// approve under another label.
+// An approve link that names no head, or an older one, is not the row's
+// action: the button must not approve under another label.
 func TestTurnOfNeverPointsCheckAtApprove(t *testing.T) {
-	pr := types.ViewPr{Url: "https://github.com/o/r/pull/1", Author: "a", ChecksState: "FAILURE", LastUpdated: time.Now(),
+	pr := types.ViewPr{Url: "https://github.com/o/r/pull/1", Author: "a", LastUpdated: time.Now(),
 		Annotations: []types.Annotation{{Source: "claude-review", State: types.AnnotationNeedsYou, Links: []types.AnnotationLink{
 			{Label: "Approve", Url: "claude-review://o/r/1/approve"}, {Label: "Answer", Url: "claude-review://o/r/1/attach", Primary: true}}}}}
 	turn := TurnOf(pr, "me", time.Now())

@@ -378,6 +378,12 @@ func TestPageLive(t *testing.T) {
 // headless chromium; changes, when set, wires the change stream.
 func runPageScript(t *testing.T, script string, changes *Changes) {
 	t.Helper()
+	runPageScriptOn(t, script, changes, nextFixture(time.Now()))
+}
+
+// runPageScriptOn is runPageScript on PRs of the test's own.
+func runPageScriptOn(t *testing.T, script string, changes *Changes, prs []types.ViewPr) {
+	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("no node on PATH")
@@ -402,9 +408,10 @@ func runPageScript(t *testing.T, script string, changes *Changes) {
 	if err := store.StorePAT("ghp_x", "me", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	prs := nextFixture(time.Now())
 	for i := range prs {
-		prs[i].RawJsonResponse = []byte("{}")
+		if prs[i].RawJsonResponse == nil {
+			prs[i].RawJsonResponse = []byte("{}")
+		}
 	}
 	if err := store.StoreRepoPrs(storage.PollTokens{Main: "ghp_x"}, prs); err != nil {
 		t.Fatal(err)

@@ -151,10 +151,29 @@ type nextRow struct {
 	Graph *graphView
 	// stateSource and stateKey are the deciding annotation's, for Graph.
 	stateSource, stateKey string
+	// Threads is how many threads wait on the user.
+	Threads int
+	// Pile is the line shown over this row, the first of its pile; PileId
+	// is set on every row of one.
+	Pile   *nextPile
+	PileId string
+	pile   pileKey
+	opened time.Time
+}
+
+// VerbCount is the thread count on a Reply button, or 0: two threads and
+// fourteen are not the same chore.
+func (r nextRow) VerbCount() int {
+	if r.Verb == "Reply" {
+		return r.Threads
+	}
+	return 0
 }
 
 // nextTag is the deciding annotation's source and state on the row: its
-// word, coloured by class.
+// word, coloured by class. With none deciding, it is the first info
+// annotation that has a note, and the note is the word (claude-session's
+// "busy").
 type nextTag struct {
 	Source string
 	Word   string
@@ -241,7 +260,9 @@ func buildNext(prs []types.ViewPr, username string, now time.Time, schemes []str
 			VerbHref:    verbHref,
 			VerbTitle:   verbTitle,
 			VerbPrimary: turn.Group == points.GroupOneClick,
-			Tag:         decidingTag(decides),
+			Tag:         rowTag(decides, pr.Annotations),
+			Threads:     pr.ThreadsActionable,
+			opened:      openedAt(pr),
 			Why:         append([]string{turn.Reason}, reasonsByWeight(pts.Reasons)...),
 			History:     history(events),
 			State:       stateFacts(pr, username),
@@ -281,6 +302,7 @@ func buildNext(prs []types.ViewPr, username string, now time.Time, schemes []str
 				row.Links = append(row.Links, nextLink{Label: l.Label, Href: href(l.Url), Verb: annotationVerb(l.Url)})
 			}
 		}
+		row.pile = pileKeyOf(pr, turn, row)
 		if row.OnYou {
 			data.OnYou++
 			if w := now.Sub(since); w > oldest {
@@ -296,7 +318,7 @@ func buildNext(prs []types.ViewPr, username string, now time.Time, schemes []str
 	}
 	folded := false
 	for i, g := range points.Groups {
-		ng := nextGroup{Name: g.Name(), NavName: strings.SplitN(g.Name(), " · ", 2)[0], Slug: g.Slug(), Folded: g.Folded(), Heading: i > 0, Rows: byGroup[g]}
+		ng := nextGroup{Name: g.Name(), NavName: strings.SplitN(g.Name(), " · ", 2)[0], Slug: g.Slug(), Folded: g.Folded(), Heading: i > 0, Rows: pileUp(g.Slug(), byGroup[g], now)}
 		if ng.Folded && len(ng.Rows) > 0 && !folded {
 			ng.FirstFolded, folded = true, true
 		}
@@ -485,6 +507,19 @@ func reasonsByWeight(reasons []string) []string {
 		out = append(out, w.text)
 	}
 	return out
+}
+
+// rowTag is decidingTag, or else the first info annotation's note.
+func rowTag(decides *types.Annotation, all []types.Annotation) *nextTag {
+	if decides != nil {
+		return decidingTag(decides)
+	}
+	for _, a := range all {
+		if a.State == types.AnnotationInfo && a.Note != "" {
+			return &nextTag{a.Source, a.Note, "info"}
+		}
+	}
+	return nil
 }
 
 // decidingTag is the deciding annotation (points.Deciding) as a short tag,

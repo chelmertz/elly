@@ -67,8 +67,9 @@ const icebox = 14 * 24 * time.Hour
 // waiting on someone else. Choices where the fields leave it open:
 //
 //   - claude-review's approve link to this PR makes it one click from done,
-//     unless CI is red: a tool's verdict does not outrank a red build, which
-//     is the author's to fix. Only at the head it was reviewed at (its at=):
+//     also when CI is red: the build has to be fixed before a merge either
+//     way, so it is no reason to hold an approval back (user, 2026-12-23).
+//     Only at the head it was reviewed at (its at=):
 //     after a push the link approves code nobody reviewed, and the PR is
 //     ranked as if the link were not there.
 //   - A needs_you or stuck annotation, or an approve link at the head, keeps
@@ -107,7 +108,7 @@ func TurnOf(pr types.ViewPr, username string, now time.Time) Turn {
 	switch {
 	case pr.Buried:
 		return Turn{Group: GroupBuried, Verb: "GitHub", Reason: "you buried it"}
-	case approveUrl != "" && !pr.ChecksRed():
+	case approveUrl != "":
 		return Turn{Group: GroupOneClick, Verb: "Approve", Reason: "a tool says it is ready to approve", VerbUrl: approveUrl}
 	case needsYou != nil:
 		t := Turn{Group: GroupWaiting, Verb: "Check", Reason: needsYou.Source + " needs you"}
@@ -117,8 +118,7 @@ func TurnOf(pr types.ViewPr, username string, now time.Time) Turn {
 		// The button is the link the tool marks primary, naming the PR,
 		// under its own label, so it says what to do ("Answer"); with none
 		// it opens the PR. Link order means nothing. An approve link is
-		// never it: this case is reached on a red PR, where approving is
-		// not the action.
+		// never it: one that reaches this case approves an older head.
 		for _, l := range needsYou.Links {
 			if l.Primary && types.LinkNamesPr(pr.Url, l.Url) && !looksLikeApprove(l) {
 				t.VerbUrl = l.Url
